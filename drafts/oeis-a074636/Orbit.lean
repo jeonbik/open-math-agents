@@ -158,9 +158,62 @@ theorem reaches_iff_capture (n : Nat) (hn : 0 < n) :
 
 #print axioms reaches_iff_capture
 
--- Remaining goal: an orbit enters one of the two explicit square intervals.
+private theorem abs_remainder_lt (a x : Int) (hx : x ≠ 0) :
+    (a.fmod x).natAbs < x.natAbs := by
+  by_cases hp : 0 < x
+  · have := Int.fmod_nonneg_of_pos a hp
+    have := Int.fmod_lt_of_pos a hp
+    omega
+  · have hm : 0 < -x := by omega
+    have lo := Int.fmod_nonneg_of_pos (-a) hm
+    have hi := Int.fmod_lt_of_pos (-a) hm
+    rw [Int.neg_fmod_neg] at lo hi
+    omega
+
+/-- A late pair of small values forces the first value to be zero. -/
+theorem zero_of_small_pair (n k M : Nat) (hk : 0 < k)
+    (hlarge : (M+M)*M+M ≤ k) (h₀ : (b n k).natAbs ≤ M)
+    (h₁ : (b n (k+1)).natAbs ≤ M) : b n k = 0 := by
+  apply Classical.byContradiction
+  intro hx
+  let x := b n k
+  let q := (k : Int).fdiv x
+  have hstep : b n (k+1) = x - q := step_eq n k hk
+  have he : q = x - b n (k+1) := by omega
+  have hq : q.natAbs ≤ M+M := by
+    rw [he]
+    exact Nat.le_trans (Int.natAbs_sub_le _ _) (Nat.add_le_add h₀ h₁)
+  have hm := Nat.mul_le_mul hq h₀
+  have hr := abs_remainder_lt (k : Int) x hx
+  have hu := Int.natAbs_add_le (q*x) ((k : Int).fmod x)
+  rw [Int.fdiv_mul_add_fmod, Int.natAbs_mul] at hu
+  change k ≤ q.natAbs * x.natAbs + _ at hu
+  change q.natAbs * x.natAbs ≤ _ at hm
+  change x.natAbs ≤ M at h₀
+  omega
+
+theorem zero_persists (n k : Nat) (hk : 0 < k) (hz : b n k = 0) (t : Nat) :
+    b n (k+t) = 0 := by
+  induction t with
+  | zero => simpa using hz
+  | succ t ih => rw [← Nat.add_assoc, step_eq _ _ (by omega), ih]; simp
+
+theorem reaches_iff_small_pair (n : Nat) :
+    (∃ k : Nat, 1 ≤ k ∧ b n k = 0) ↔
+    ∃ M k : Nat, 1 ≤ k ∧ (M+M)*M+M ≤ k ∧
+      (b n k).natAbs ≤ M ∧ (b n (k+1)).natAbs ≤ M := by
+  constructor
+  · rintro ⟨k,hk,hz⟩
+    refine ⟨0,k,hk,by simp,by simp [hz],?_⟩
+    simp [zero_persists n k hk hz 1]
+  · rintro ⟨M,k,hk,hi,h₀,h₁⟩
+    exact ⟨k,hk,zero_of_small_pair n k M hk hi h₀ h₁⟩
+
+#print axioms reaches_iff_small_pair
+
+-- Remaining goal: find a pair below the displayed bound on every orbit.
 theorem main : ∀ n : Nat, 1 ≤ n → ∃ k : Nat, 1 ≤ k ∧ b n k = 0 := by
   intro n hn
-  apply (reaches_iff_capture n hn).mpr
+  apply (reaches_iff_small_pair n).mpr
   exact?
 end OMA.S_oeis_a074636
