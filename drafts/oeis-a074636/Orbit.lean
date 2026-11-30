@@ -111,12 +111,56 @@ theorem crosses_if_no_zero (n : Nat) (hz : ∀ k, 1 ≤ k → b n k ≠ 0) :
 
 #print axioms crosses_if_no_zero
 
--- Remaining goal: rule out an orbit that crosses zero infinitely often without landing on it.
+/-- Indices at which the current nonzero value steps exactly to zero. -/
+def capture (k : Nat) (x : Int) : Prop :=
+  (0 < x ∧ x*x ≤ k ∧ (k : Int) < x*x+x) ∨
+  (x < 0 ∧ x*x+x < k ∧ (k : Int) ≤ x*x)
+
+theorem capture_iff (n k : Nat) (hk : 0 < k) (hne : b n k ≠ 0) :
+    b n (k+1) = 0 ↔ capture k (b n k) := by
+  rw [step_eq n k hk]
+  generalize hx : b n k = x at *
+  have hsub : x - (k : Int).fdiv x = 0 ↔ (k : Int).fdiv x = x := by omega
+  rw [hsub]
+  unfold capture
+  by_cases hp : 0 < x
+  · rw [Int.fdiv_eq_ediv_of_nonneg _ (by omega), Int.ediv_eq_iff_of_pos hp]
+    omega
+  · have hneg : 0 < -x := by omega
+    rw [← Int.neg_fdiv_neg (k : Int) x, Int.fdiv_eq_ediv_of_nonneg _ (by omega),
+      Int.ediv_eq_iff_of_pos hneg, Int.mul_neg]
+    omega
+
+theorem reaches_iff_capture (n : Nat) (hn : 0 < n) :
+    (∃ k : Nat, 1 ≤ k ∧ b n k = 0) ↔
+    ∃ k : Nat, 1 ≤ k ∧ capture k (b n k) := by
+  constructor
+  · rintro ⟨j, hj, he⟩
+    suffices aux : ∀ t, ∀ v ≤ t, 1 ≤ v → b n v = 0 →
+        ∃ k : Nat, 1 ≤ k ∧ capture k (b n k) from aux j j (by omega) hj he
+    intro t
+    induction t with
+    | zero => omega
+    | succ t ih =>
+      intro v hv hv1 hv0
+      by_cases hvt : v ≤ t
+      · exact ih v hvt hv1 hv0
+      · have ev : v = t+1 := by omega
+        subst v
+        by_cases ht : t = 0
+        · subst t; change (n : Int) = 0 at hv0; omega
+        · by_cases hzero : b n t = 0
+          · exact ih t (by omega) (by omega) hzero
+          · exact ⟨t, by omega, (capture_iff n t (by omega) hzero).mp hv0⟩
+  · rintro ⟨k,hk,hcap⟩
+    have hnz : b n k ≠ 0 := by unfold capture at hcap; omega
+    exact ⟨k+1,by omega,(capture_iff n k hk hnz).mpr hcap⟩
+
+#print axioms reaches_iff_capture
+
+-- Remaining goal: an orbit enters one of the two explicit square intervals.
 theorem main : ∀ n : Nat, 1 ≤ n → ∃ k : Nat, 1 ≤ k ∧ b n k = 0 := by
   intro n hn
-  apply Classical.byContradiction
-  intro h
-  have hz : ∀ k, 1 ≤ k → b n k ≠ 0 := fun k hk e => h ⟨k, hk, e⟩
-  have crossings := crosses_if_no_zero n hz
+  apply (reaches_iff_capture n hn).mpr
   exact?
 end OMA.S_oeis_a074636
