@@ -1,127 +1,87 @@
 import OMAReductions.R_oeis_a327975_R1
 
--- OEIS A327975, reduction R1.H1: if the arithmetic derivative of n is at
--- least 2, then 4 * n ≤ (arithDeriv n) ^ 2. Case split on the prime
--- factorization: an exponent ≥ 2 gives one large term of the sum; in the
--- squarefree case two distinct primes give two terms and (p + q) ^ 2 ≥
--- 4 * p * q; a single prime factor with exponent 1 means arithDeriv n = 1.
--- Credit: @jeonbik
+-- Step oeis-a327975.R1.H1: hypothesis H1 of reduction oeis-a327975.R1
+-- Credit: @scipher888
+-- H1 := ∀ n : ℕ, 2 ≤ arithDeriv n → 4*n ≤ arithDeriv n ^ 2
 
-open OMA.S_oeis_a327975
+open Finset OMA.S_oeis_a327975
 
 theorem OMA.solution : OMA.R_oeis_a327975_R1.H1 := by
-  intro n hd
-  by_cases hn0 : n = 0
-  · simp [hn0]
-  by_cases hP : n.primeFactors.Nonempty
-  swap
-  · rw [Finset.not_nonempty_iff_eq_empty] at hP
-    simp [arithDeriv, hP] at hd
-  by_cases hcase : ∃ p ∈ n.primeFactors, 2 ≤ n.factorization p
-  · -- Some prime occurs with exponent at least 2: one term of the sum
-    -- already gives arithDeriv n ≥ 2 * (n / p) and p ∣ n / p.
-    obtain ⟨p, hpP, hp2⟩ := hcase
-    obtain ⟨hp, -, -⟩ := Nat.mem_primeFactors.mp hpP
+  intro n hn
+  have hn0 : n ≠ 0 := by
+    rintro rfl
+    simp [arithDeriv] at hn
+  have hn1 : n ≠ 1 := by
+    rintro rfl
+    simp [arithDeriv] at hn
+  have hnp : ¬ n.Prime := by
+    intro hp
+    have h1 : arithDeriv n = 1 := by
+      simp [arithDeriv, hp.primeFactors, hp.factorization_self, Nat.div_self hp.pos]
+    omega
+  set p := n.minFac
+  have hp : p.Prime := Nat.minFac_prime hn1
+  have hpdvd : p ∣ n := Nat.minFac_dvd n
+  have hpmem : p ∈ n.primeFactors := Nat.mem_primeFactors.mpr ⟨hp, hpdvd, hn0⟩
+  have hnp_gt1 : 1 < n / p := by
+    have hmul : p * (n / p) = n := Nat.mul_div_cancel' hpdvd
+    by_contra h
+    have hle : n / p ≤ 1 := by omega
+    interval_cases hdiv : n / p
+    · rw [mul_zero] at hmul; exact hn0 hmul.symm
+    · rw [mul_one] at hmul; exact hnp (hmul ▸ hp)
+  set q := (n / p).minFac
+  have hq : q.Prime := Nat.minFac_prime (by omega)
+  have hqdvd_div : q ∣ n / p := Nat.minFac_dvd (n / p)
+  have hqdvd : q ∣ n := dvd_trans hqdvd_div (Nat.div_dvd_of_dvd hpdvd)
+  have hp_le_q : p ≤ q := Nat.minFac_le_of_dvd hq.two_le hqdvd
+  have hq_le_div : q ≤ n / p := Nat.le_of_dvd (by omega) hqdvd_div
+  have hp_le_div : p ≤ n / p := le_trans hp_le_q hq_le_div
+  by_cases hpq : p = q
+  · have hp2 : p ^ 2 ∣ n := by
+      have : p * p ∣ p * (n / p) := Nat.mul_dvd_mul_left p (hpq ▸ hqdvd_div)
+      rwa [← sq, Nat.mul_div_cancel' hpdvd] at this
+    have hfac : 2 ≤ n.factorization p := (hp.pow_dvd_iff_le_factorization hn0).mp hp2
     have hterm : (n / p) * n.factorization p ≤ arithDeriv n :=
-      Finset.single_le_sum (s := n.primeFactors)
-        (f := fun x => (n / x) * n.factorization x)
-        (fun i _ => Nat.zero_le _) hpP
-    have hpp : p ^ 2 ∣ n := (hp.pow_dvd_iff_le_factorization hn0).mpr hp2
-    obtain ⟨m, hm⟩ := hpp
-    have hm1 : 1 ≤ m := by
-      rcases Nat.eq_zero_or_pos m with h | h
-      · simp [h] at hm; exact absurd hm hn0
-      · exact h
-    have hdiv : n / p = p * m := by
-      rw [hm, pow_two, mul_assoc, Nat.mul_div_cancel_left _ hp.pos]
-    have hd2 : 2 * (p * m) ≤ arithDeriv n := by
-      calc 2 * (p * m) = (n / p) * 2 := by rw [hdiv]; ring
-        _ ≤ (n / p) * n.factorization p := Nat.mul_le_mul (Nat.le_refl _) hp2
-        _ ≤ arithDeriv n := hterm
-    calc 4 * n = 4 * (p ^ 2 * m) := by rw [hm]
-      _ ≤ 4 * (p ^ 2 * m) * m := by
-          have h := Nat.mul_le_mul (Nat.le_refl (4 * (p ^ 2 * m))) hm1
-          simpa using h
-      _ = (2 * (p * m)) ^ 2 := by ring
-      _ ≤ arithDeriv n ^ 2 := pow_le_pow_left₀ (Nat.zero_le _) hd2 2
-  · -- Squarefree case: every exponent is 1.
-    push_neg at hcase
-    have hexp : ∀ p ∈ n.primeFactors, n.factorization p = 1 := by
-      intro p hpP
-      have h1 : 1 ≤ n.factorization p := by
-        have hmem : p ∈ n.factorization.support := by
-          rw [Nat.support_factorization]; exact hpP
-        exact Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hmem)
-      have h2 := hcase p hpP
+      Finset.single_le_sum (f := fun r => (n / r) * n.factorization r) (fun _ _ => Nat.zero_le _) hpmem
+    have h2 : 2 * (n / p) ≤ arithDeriv n := by nlinarith
+    have hmul : p * (n / p) = n := Nat.mul_div_cancel' hpdvd
+    nlinarith
+  · have hqmem : q ∈ n.primeFactors := Nat.mem_primeFactors.mpr ⟨hq, hqdvd, hn0⟩
+    have hfac_p : 1 ≤ n.factorization p := Nat.Prime.factorization_pos_of_dvd hp hn0 hpdvd
+    have hfac_q : 1 ≤ n.factorization q := Nat.Prime.factorization_pos_of_dvd hq hn0 hqdvd
+    have hsum : (n / p) * n.factorization p + (n / q) * n.factorization q ≤ arithDeriv n := by
+      have hsub : ({p, q} : Finset ℕ) ⊆ n.primeFactors := by
+        intro x hx
+        simp only [mem_insert, mem_singleton] at hx
+        rcases hx with rfl | rfl <;> assumption
+      have hle := Finset.sum_le_sum_of_subset (f := fun r => (n / r) * n.factorization r) hsub
+      rwa [Finset.sum_pair hpq] at hle
+    have hge : n / p + n / q ≤ arithDeriv n := by
+      have h1 : n / p ≤ (n / p) * n.factorization p := Nat.le_mul_of_pos_right _ hfac_p
+      have h2 : n / q ≤ (n / q) * n.factorization q := Nat.le_mul_of_pos_right _ hfac_q
       omega
-    by_cases htwo : ∃ p ∈ n.primeFactors, ∃ q ∈ n.primeFactors, p ≠ q
-    · -- Two distinct primes p, q: arithDeriv n ≥ n / p + n / q
-      -- and (p + q) ^ 2 ≥ 4 * p * q.
-      obtain ⟨p, hpP, q, hqP, hpq⟩ := htwo
-      obtain ⟨hp, hpdvd, -⟩ := Nat.mem_primeFactors.mp hpP
-      obtain ⟨hq, hqdvd, -⟩ := Nat.mem_primeFactors.mp hqP
-      have hsum : (n / p) * 1 + (n / q) * 1 ≤ arithDeriv n := by
-        have hsub : ({p, q} : Finset ℕ) ⊆ n.primeFactors := by
-          intro x hx
-          simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-          rcases hx with rfl | rfl
-          · exact hpP
-          · exact hqP
-        have hle := Finset.sum_le_sum_of_subset_of_nonneg hsub
-          (f := fun x => (n / x) * n.factorization x)
-          (fun i _ _ => Nat.zero_le _)
-        have hpair : (∑ x ∈ ({p, q} : Finset ℕ), (n / x) * n.factorization x)
-            = (n / p) * 1 + (n / q) * 1 := by
-          rw [Finset.sum_pair hpq, hexp p hpP, hexp q hqP]
-        rw [hpair] at hle
-        exact hle
-      have hpqdvd : p * q ∣ n :=
-        ((Nat.coprime_primes hp hq).mpr hpq).mul_dvd_of_dvd_of_dvd hpdvd hqdvd
-      obtain ⟨m, hm⟩ := hpqdvd
-      have hm1 : 1 ≤ m := by
-        rcases Nat.eq_zero_or_pos m with h | h
-        · simp [h] at hm; exact absurd hm hn0
-        · exact h
-      have hdivp : n / p = q * m := by
-        rw [hm, mul_assoc, Nat.mul_div_cancel_left _ hp.pos]
-      have hdivq : n / q = p * m := by
-        rw [hm, mul_comm p q, mul_assoc, Nat.mul_div_cancel_left _ hq.pos]
-      have hd2 : m * (p + q) ≤ arithDeriv n := by
-        have heq : (n / p) * 1 + (n / q) * 1 = m * (p + q) := by
-          rw [hdivp, hdivq]; ring
-        rw [heq] at hsum
-        exact hsum
-      have h4 : 4 * p * q ≤ (p + q) ^ 2 := by
-        have h : (4 : ℤ) * p * q ≤ (p + q) ^ 2 := by
-          push_cast
-          nlinarith [sq_nonneg ((p : ℤ) - q)]
-        exact_mod_cast h
-      calc 4 * n = m * (4 * p * q) := by rw [hm]; ring
-        _ ≤ m * (p + q) ^ 2 := Nat.mul_le_mul (Nat.le_refl m) h4
-        _ ≤ (m * (p + q)) ^ 2 := by
-            have h1 : (p + q) ^ 2 ≤ m * (p + q) ^ 2 := by
-              have h := Nat.mul_le_mul hm1 (Nat.le_refl ((p + q) ^ 2))
-              simpa using h
-            have h2 := Nat.mul_le_mul (Nat.le_refl m) h1
-            have heq : (m * (p + q)) ^ 2 = m * (m * (p + q) ^ 2) := by ring
-            rw [heq]
-            exact h2
-        _ ≤ arithDeriv n ^ 2 := pow_le_pow_left₀ (Nat.zero_le _) hd2 2
-    · -- A single prime factor with exponent 1: n is prime and
-      -- arithDeriv n = 1, contradicting the hypothesis.
-      push_neg at htwo
-      obtain ⟨p, hpP⟩ := hP
-      obtain ⟨hp, -, -⟩ := Nat.mem_primeFactors.mp hpP
-      have hPeq : n.primeFactors = {p} :=
-        Finset.eq_singleton_iff_unique_mem.mpr
-          ⟨hpP, fun x hx => htwo x hx p hpP⟩
-      have hn_eq : n = p := by
-        have h := Nat.prod_factorization_pow_eq_self hn0
-        simp only [Finsupp.prod, Nat.support_factorization, hPeq,
-          Finset.prod_singleton, hexp p hpP, pow_one] at h
-        exact h.symm
-      have hderiv : arithDeriv n = 1 := by
-        have h1 : arithDeriv n = n / p * 1 := by
-          simp only [arithDeriv, hPeq, Finset.sum_singleton, hexp p hpP]
-        rw [h1, hn_eq, Nat.div_self hp.pos, mul_one]
-      omega
+    have hpqdvd : p * q ∣ n := by
+      have : p * q ∣ p * (n / p) := Nat.mul_dvd_mul_left p hqdvd_div
+      rwa [Nat.mul_div_cancel' hpdvd] at this
+    obtain ⟨k, hk⟩ := hpqdvd
+    have hk_pos : 1 ≤ k := by
+      rcases Nat.eq_zero_or_pos k with rfl | hpos
+      · simp at hk; exact absurd hk hn0
+      · exact hpos
+    have hdiv_p : n / p = q * k := by
+      rw [hk, mul_assoc, Nat.mul_div_cancel_left _ hp.pos]
+    have hdiv_q : n / q = p * k := by
+      rw [hk, mul_comm p q, mul_assoc, Nat.mul_div_cancel_left _ hq.pos]
+    have hprod : n ≤ (n / p) * (n / q) := by
+      rw [hdiv_p, hdiv_q, hk]
+      have : (q * k) * (p * k) = (p * q * k) * k := by ring
+      rw [this]
+      exact Nat.le_mul_of_pos_right _ hk_pos
+    have hamgm : 4 * ((n / p) * (n / q)) ≤ (n / p + n / q) ^ 2 := by
+      have hsq : (0 : ℤ) ≤ ((n / p : ℤ) - (n / q : ℤ)) ^ 2 := sq_nonneg _
+      zify
+      nlinarith
+    calc 4 * n ≤ 4 * ((n / p) * (n / q)) := by omega
+      _ ≤ (n / p + n / q) ^ 2 := hamgm
+      _ ≤ arithDeriv n ^ 2 := Nat.pow_le_pow_left hge 2
