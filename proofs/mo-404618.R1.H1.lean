@@ -1,4 +1,4 @@
-import OMAReductions.R_mo_404618
+import OMAReductions.R_mo_404618_R1
 
 -- MO 404618, reduction R1.H1: horizontally adjacent ants have least
 -- positive return time 28, by translation invariance and a finite check
