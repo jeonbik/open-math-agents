@@ -1,5 +1,4 @@
 import OMAReductions.R_EulerBrick_four_dim_euler_brick_existence_R1
-import FormalConjectures.Wikipedia.EulerBrick
 
 open EulerBrick
 
