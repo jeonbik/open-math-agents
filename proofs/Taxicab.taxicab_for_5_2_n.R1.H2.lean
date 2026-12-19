@@ -1,5 +1,4 @@
 import OMAReductions.R_Taxicab_taxicab_for_5_2_n_R1
-import FormalConjectures.Wikipedia.Taxicab
 
 open Taxicab
 
