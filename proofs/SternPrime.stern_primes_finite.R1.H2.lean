@@ -1,5 +1,4 @@
 import OMAReductions.R_SternPrime_stern_primes_finite_R1
-import FormalConjectures.Wikipedia.SternPrime
 
 open SternPrime
 
